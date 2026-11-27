@@ -28,13 +28,20 @@ Status: complete
 
 ## Milestone 3: Production boundaries
 
-Status: planned
+Status: complete
 
-- [ ] Add merchant authentication and authorization.
-- [ ] Add structured logs, metrics, and request tracing.
-- [ ] Add browser-level recovery tests.
-- [ ] Add container and deployment configuration.
-- [ ] Document load-test results and operational limits.
+- [x] Add merchant authentication and PostgreSQL tenant isolation.
+- [x] Add redacted structured logs, metrics, and request tracing.
+- [x] Add a browser-level login and recovery test.
+- [x] Add container and deployment configuration.
+- [x] Document load-test results and operational limits.
+
+## Future hardening
+
+- [ ] Add webhook HMAC signatures and per-merchant endpoint configuration.
+- [ ] Add human user accounts, roles, MFA, and API-key rotation.
+- [ ] Use a shared rate-limit store for multiple API replicas.
+- [ ] Run mixed read/write load tests in a deployed environment.
 
 ## Decision rule
 

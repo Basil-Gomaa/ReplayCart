@@ -68,6 +68,16 @@ Needs request IDs, structured errors, and an audit trail to diagnose incidents.
 - Webhook delivery with exponential backoff.
 - Dead-letter state after five attempts and explicit merchant replay.
 
+### Production boundary
+
+- High-entropy merchant API keys stored only as hashes.
+- Merchant-scoped products, orders, idempotency records, payments, and outbox events.
+- Redacted structured logs and end-to-end request IDs.
+- Prometheus-format HTTP request metrics.
+- Rate limiting, restricted production CORS, and edge security headers.
+- Playwright coverage of login and payment recovery.
+- Reproducible container deployment and load-test scripts.
+
 ### Non-goals
 
 - Processing real money.
@@ -132,6 +142,8 @@ Moves a dead-lettered event back to the pending state with its attempt count res
 - No secrets committed.
 - CI runs type checking, tests, and builds.
 - Comments explain decisions, not syntax.
+- Cross-merchant isolation is verified against PostgreSQL.
+- Production frontend bundles contain no merchant credentials.
 
 ## 9. Delivery plan
 

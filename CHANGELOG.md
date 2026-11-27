@@ -21,4 +21,10 @@ the first tagged release.
 - Exponential webhook retry, dead-letter handling, and merchant replay API.
 - Webhook delivery console in the merchant dashboard.
 - PostgreSQL integration tests for restart recovery and dead-letter replay.
+- Merchant API-key authentication and database-enforced tenant isolation.
+- Credential-redacted logs, request tracing, metrics, rate limiting, and CORS controls.
+- Session-only merchant access screen with no production key embedded in the bundle.
+- Playwright browser recovery test.
+- API and Nginx container definitions with deployment documentation.
+- Reproducible in-memory and PostgreSQL load-test baselines.
 

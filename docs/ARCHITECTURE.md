@@ -63,10 +63,29 @@ the dead-letter state. A merchant can reset a dead event through the replay API.
 A processing claim older than one minute is returned to pending during worker
 startup, covering a process stop while a delivery is in flight.
 
+## Authentication and tenant isolation
+
+The HTTP boundary hashes a high-entropy merchant API key and resolves it to a
+merchant principal. The application passes merchant_id explicitly to its backend.
+PostgreSQL queries scope products, orders, idempotency keys, simulated payments,
+and outbox events to that principal. Keys and operation IDs can safely overlap
+between merchants.
+
+The production browser bundle contains no key. An operator enters it into a
+session-only access screen.
+
+## Observability
+
+Every response carries x-request-id. Fastify emits structured logs with merchant
+and monitoring credentials redacted. The metrics endpoint exports request totals
+and latency aggregates in Prometheus text format. A separate bearer token protects
+metrics in configured environments.
+
 ## Testing
 
 - Domain tests exercise retries, conflicts, declines, and concurrency.
 - HTTP tests verify validation and status-code contracts.
 - PostgreSQL integration tests prove restart recovery and dead-letter replay.
-- Browser tests will cover merchant recovery after authentication is added.
+- PostgreSQL integration tests prove cross-merchant isolation.
+- Playwright covers merchant login and uncertain-payment recovery.
 

@@ -33,7 +33,11 @@ The API runs at http://localhost:3001 and the web app at http://localhost:5173.
 npm test
 npm run typecheck
 npm run build
+npm run test:e2e
 ~~~
+
+The local merchant key is replaycart-demo-key. Production builds do not contain a
+key; the operator enters one through the session-only access screen.
 
 ## Durable mode
 
@@ -57,6 +61,27 @@ Run the database-backed verification separately:
 ~~~bash
 TEST_DATABASE_URL=postgres://replaycart:replaycart@127.0.0.1:5432/replaycart \
   npm run test:integration --workspace @replaycart/api
+~~~
+
+## Production boundary
+
+Milestone 3 adds merchant-scoped authentication, database tenant isolation,
+redacted structured logs, request IDs, Prometheus-format metrics, rate limiting,
+browser tests, container definitions, and reproducible load tests.
+
+- [Threat model](./docs/THREAT_MODEL.md)
+- [Deployment guide](./docs/DEPLOYMENT.md)
+- [Load-test baseline](./docs/LOAD_TEST.md)
+
+~~~bash
+POSTGRES_DB=replaycart \
+POSTGRES_USER=replaycart \
+POSTGRES_PASSWORD=replace-me \
+DATABASE_URL=postgres://replaycart:replace-me@postgres:5432/replaycart \
+DEV_MERCHANT_KEY=replace-me \
+METRICS_TOKEN=replace-me \
+ALLOWED_ORIGIN=http://localhost:8080 \
+docker compose -f compose.production.yml up --build
 ~~~
 
 ## Why this project exists
