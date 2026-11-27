@@ -15,4 +15,10 @@ the first tagged release.
 - React operations dashboard with safe same-key retry.
 - Domain and HTTP contract tests.
 - GitHub Actions verification workflow.
+- PostgreSQL schema, migration runner, and durable checkout backend.
+- Restart-safe simulated payment records.
+- Transactional outbox with concurrent worker claims.
+- Exponential webhook retry, dead-letter handling, and merchant replay API.
+- Webhook delivery console in the merchant dashboard.
+- PostgreSQL integration tests for restart recovery and dead-letter replay.
 

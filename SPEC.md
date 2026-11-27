@@ -57,11 +57,16 @@ Needs request IDs, structured errors, and an audit trail to diagnose incidents.
 
 ### Follow-up
 
-- PostgreSQL persistence and transactional outbox.
-- Webhook delivery with exponential backoff.
-- Dead-letter queue and safe replay.
 - Authentication and merchant isolation.
 - Metrics and a deployable container image.
+
+### Durable processing
+
+- PostgreSQL persistence and migrations.
+- Restart-safe idempotency and simulated payment records.
+- Transactional outbox insertion with order-state changes.
+- Webhook delivery with exponential backoff.
+- Dead-letter state after five attempts and explicit merchant replay.
 
 ### Non-goals
 
@@ -110,6 +115,14 @@ Returns newest orders first.
 ### GET /api/orders/:id
 
 Returns the order and its audit events.
+
+### GET /api/webhooks
+
+Returns the latest transactional outbox delivery records.
+
+### POST /api/webhooks/:id/replay
+
+Moves a dead-lettered event back to the pending state with its attempt count reset.
 
 ## 8. Quality bar
 

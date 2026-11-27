@@ -18,13 +18,13 @@ Status: complete
 
 ## Milestone 2: Durable processing
 
-Status: planned
+Status: complete
 
-- [ ] Add PostgreSQL migrations.
-- [ ] Replace in-memory repositories with transactional adapters.
-- [ ] Add a transactional outbox.
-- [ ] Add webhook delivery, backoff, and dead-letter handling.
-- [ ] Prove recovery after process restart.
+- [x] Add PostgreSQL migrations.
+- [x] Add a transactional PostgreSQL backend.
+- [x] Add a transactional outbox.
+- [x] Add webhook delivery, backoff, and dead-letter handling.
+- [x] Prove recovery after process restart using PostgreSQL 17.
 
 ## Milestone 3: Production boundaries
 

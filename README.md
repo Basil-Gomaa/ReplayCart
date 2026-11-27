@@ -35,6 +35,30 @@ npm run typecheck
 npm run build
 ~~~
 
+## Durable mode
+
+The default command uses ephemeral storage so the project is easy to explore.
+Durable mode runs the same API against PostgreSQL:
+
+~~~bash
+cp .env.example .env
+npm run db:up
+npm run db:migrate
+set -a && source .env && set +a
+npm run dev
+~~~
+
+When WEBHOOK_TARGET_URL is configured, the worker drains the transactional outbox,
+retries failed deliveries with exponential backoff, and moves the fifth failure to
+the dead-letter state. The operations dashboard can replay dead-lettered events.
+
+Run the database-backed verification separately:
+
+~~~bash
+TEST_DATABASE_URL=postgres://replaycart:replaycart@127.0.0.1:5432/replaycart \
+  npm run test:integration --workspace @replaycart/api
+~~~
+
 ## Why this project exists
 
 A payment provider may capture money and time out before the checkout service
