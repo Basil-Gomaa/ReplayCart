@@ -10,12 +10,12 @@ import type {
 } from "../domain/types.js";
 
 export interface CommerceBackend {
-  checkout(idempotencyKey: string, input: CheckoutInput): Promise<CheckoutResult>;
-  listProducts(): Promise<Product[]>;
-  listOrders(): Promise<Order[]>;
-  getOrder(id: string): Promise<Order | undefined>;
-  listWebhookDeliveries(): Promise<WebhookDelivery[]>;
-  replayWebhook(id: string): Promise<boolean>;
+  checkout(merchantId: string, idempotencyKey: string, input: CheckoutInput): Promise<CheckoutResult>;
+  listProducts(merchantId: string): Promise<Product[]>;
+  listOrders(merchantId: string): Promise<Order[]>;
+  getOrder(merchantId: string, id: string): Promise<Order | undefined>;
+  listWebhookDeliveries(merchantId: string): Promise<WebhookDelivery[]>;
+  replayWebhook(merchantId: string, id: string): Promise<boolean>;
   dispatchWebhookOnce(targetUrl: string): Promise<boolean>;
   recoverStaleWebhookClaims(): Promise<number>;
   close(): Promise<void>;
@@ -33,23 +33,23 @@ export class MemoryBackend implements CommerceBackend {
     this.checkoutService = new CheckoutService(store, payments);
   }
 
-  checkout(idempotencyKey: string, input: CheckoutInput): Promise<CheckoutResult> {
+  checkout(_merchantId: string, idempotencyKey: string, input: CheckoutInput): Promise<CheckoutResult> {
     return this.checkoutService.checkout(idempotencyKey, input);
   }
 
-  async listProducts(): Promise<Product[]> {
+  async listProducts(_merchantId: string): Promise<Product[]> {
     return this.store.listProducts();
   }
 
-  async listOrders(): Promise<Order[]> {
+  async listOrders(_merchantId: string): Promise<Order[]> {
     return this.store.listOrders();
   }
 
-  async getOrder(id: string): Promise<Order | undefined> {
+  async getOrder(_merchantId: string, id: string): Promise<Order | undefined> {
     return this.store.getOrder(id);
   }
 
-  async listWebhookDeliveries(): Promise<WebhookDelivery[]> {
+  async listWebhookDeliveries(_merchantId: string): Promise<WebhookDelivery[]> {
     return [];
   }
 

@@ -49,6 +49,7 @@ interface WebhookDelivery {
 }
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const configuredMerchantKey = import.meta.env.VITE_MERCHANT_KEY as string | undefined;
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
 const time = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit" });
 
@@ -56,9 +57,14 @@ const shortId = (id: string): string => id.slice(0, 12);
 const newKey = (): string => "checkout-" + crypto.randomUUID();
 
 export function App() {
+  const [credential, setCredential] = useState(
+    () => configuredMerchantKey ?? sessionStorage.getItem("replaycart:merchant-key") ?? "",
+  );
+  const [credentialDraft, setCredentialDraft] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
+  const [merchantName, setMerchantName] = useState("Merchant workspace");
   const [selectedId, setSelectedId] = useState<string>();
   const [productId, setProductId] = useState("starter-mug");
   const [email, setEmail] = useState("merchant@example.com");
@@ -73,13 +79,25 @@ export function App() {
     [orders, selectedId],
   );
 
+  const apiFetch = (path: string, init: RequestInit = {}): Promise<Response> => {
+    const headers = new Headers(init.headers);
+    headers.set("x-merchant-key", credential);
+    return fetch(API + path, { ...init, headers });
+  };
+
   const refresh = async () => {
-    const [productResponse, orderResponse, webhookResponse] = await Promise.all([
-      fetch(API + "/api/products"),
-      fetch(API + "/api/orders"),
-      fetch(API + "/api/webhooks"),
+    const [productResponse, orderResponse, webhookResponse, sessionResponse] = await Promise.all([
+      apiFetch("/api/products"),
+      apiFetch("/api/orders"),
+      apiFetch("/api/webhooks"),
+      apiFetch("/api/session"),
     ]);
-    if (!productResponse.ok || !orderResponse.ok || !webhookResponse.ok) {
+    if (
+      !productResponse.ok ||
+      !orderResponse.ok ||
+      !webhookResponse.ok ||
+      !sessionResponse.ok
+    ) {
       throw new Error("The operations API is unavailable.");
     }
     const productData = (await productResponse.json()) as { products: Product[] };
@@ -87,23 +105,28 @@ export function App() {
     const webhookData = (await webhookResponse.json()) as {
       deliveries: WebhookDelivery[];
     };
+    const sessionData = (await sessionResponse.json()) as {
+      merchant: { id: string; name: string };
+    };
     setProducts(productData.products);
     setOrders(orderData.orders);
     setDeliveries(webhookData.deliveries);
+    setMerchantName(sessionData.merchant.name);
   };
 
   useEffect(() => {
+    if (!credential) return;
     refresh().catch((reason: unknown) => {
       setError({ code: "API_UNAVAILABLE", message: String(reason) });
     });
-  }, []);
+  }, [credential]);
 
   const submit = async () => {
     setBusy(true);
     setError(undefined);
     setNotice(undefined);
     try {
-      const response = await fetch(API + "/api/checkouts", {
+      const response = await apiFetch("/api/checkouts", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -144,7 +167,7 @@ export function App() {
 
   const replayWebhook = async (id: string) => {
     setError(undefined);
-    const response = await fetch(API + "/api/webhooks/" + id + "/replay", {
+    const response = await apiFetch("/api/webhooks/" + id + "/replay", {
       method: "POST",
     });
     if (!response.ok) {
@@ -154,14 +177,60 @@ export function App() {
     await refresh();
   };
 
+  const signIn = () => {
+    const value = credentialDraft.trim();
+    if (!value) return;
+    sessionStorage.setItem("replaycart:merchant-key", value);
+    setCredential(value);
+    setCredentialDraft("");
+  };
+
+  const signOut = () => {
+    sessionStorage.removeItem("replaycart:merchant-key");
+    setCredential("");
+    setProducts([]);
+    setOrders([]);
+    setDeliveries([]);
+  };
+
+  if (!credential) {
+    return (
+      <main className="login-shell">
+        <section className="login-panel">
+          <p className="eyebrow">REPLAY/CART / MERCHANT ACCESS</p>
+          <h1>Open the operations console.</h1>
+          <p>
+            Enter a merchant API key. It stays in this browser tab and is never
+            included in the application bundle.
+          </p>
+          <label>
+            MERCHANT API KEY
+            <input
+              type="password"
+              value={credentialDraft}
+              onChange={(event) => setCredentialDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") signIn();
+              }}
+              autoComplete="off"
+            />
+          </label>
+          <button className="submit" type="button" onClick={signIn}>
+            OPEN CONSOLE
+          </button>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main>
       <header className="masthead">
         <div>
           <a className="wordmark" href="/">REPLAY/CART</a>
-          <span className="environment">SIMULATION ENVIRONMENT</span>
+          <span className="environment">{merchantName.toUpperCase()} / SIMULATION</span>
         </div>
-        <div className="system-state"><i /> API CONNECTED</div>
+        <div className="system-state"><i /> API CONNECTED <button type="button" onClick={signOut}>SIGN OUT</button></div>
       </header>
 
       <section className="intro">

@@ -2,6 +2,7 @@
   "name": "replaycart",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "engines": {
     "node": ">=22"
   },
@@ -15,10 +16,16 @@
     "db:migrate": "npm run db:migrate --workspace @replaycart/api",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "load:test": "tsx scripts/load-test.ts",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "@playwright/test": "^1.57.0",
+    "@types/autocannon": "^7.12.7",
+    "autocannon": "^9.0.0",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.6"
   }
 }
