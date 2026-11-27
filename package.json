@@ -10,6 +10,9 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"npm:dev --workspace @replaycart/api\" \"npm:dev --workspace @replaycart/web\"",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate --workspace @replaycart/api",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",

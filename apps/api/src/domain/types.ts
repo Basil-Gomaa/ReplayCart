@@ -48,3 +48,17 @@ export interface IdempotencyRecord {
   completed: boolean;
 }
 
+export type WebhookStatus = "pending" | "processing" | "delivered" | "dead";
+
+export interface WebhookDelivery {
+  id: string;
+  eventType: string;
+  aggregateId: string;
+  status: WebhookStatus;
+  attempts: number;
+  nextAttemptAt: string;
+  lastError?: string;
+  deliveredAt?: string;
+  createdAt: string;
+}
+

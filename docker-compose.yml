@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: replaycart
+      POSTGRES_USER: replaycart
+      POSTGRES_PASSWORD: replaycart
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U replaycart -d replaycart"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - replaycart-postgres:/var/lib/postgresql/data
+
+volumes:
+  replaycart-postgres:
+

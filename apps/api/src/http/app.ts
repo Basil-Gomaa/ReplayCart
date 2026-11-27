@@ -1,7 +1,10 @@
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
-import { CheckoutService } from "../domain/checkout-service.js";
+import {
+  MemoryBackend,
+  type CommerceBackend,
+} from "../application/backend.js";
 import { DomainError } from "../domain/errors.js";
 import { SimulatedPaymentGateway } from "../domain/payment-gateway.js";
 import { InMemoryStore, seedProducts } from "../domain/store.js";
@@ -16,6 +19,7 @@ const checkoutSchema = z.object({
 const keySchema = z.string().min(8).max(128);
 
 export interface AppDependencies {
+  backend?: CommerceBackend;
   store?: InMemoryStore;
   payments?: SimulatedPaymentGateway;
   logger?: boolean;
@@ -24,13 +28,14 @@ export interface AppDependencies {
 export const buildApp = async (dependencies: AppDependencies = {}): Promise<FastifyInstance> => {
   const store = dependencies.store ?? new InMemoryStore(seedProducts());
   const payments = dependencies.payments ?? new SimulatedPaymentGateway();
-  const checkout = new CheckoutService(store, payments);
+  const backend = dependencies.backend ?? new MemoryBackend(store, payments);
   const app = Fastify({
     logger: dependencies.logger ?? false,
     genReqId: () => crypto.randomUUID(),
   });
 
   await app.register(cors, { origin: true });
+  app.addHook("onClose", async () => backend.close());
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof DomainError) {
@@ -64,12 +69,12 @@ export const buildApp = async (dependencies: AppDependencies = {}): Promise<Fast
   });
 
   app.get("/api/health", async () => ({ status: "ok" }));
-  app.get("/api/products", async () => ({ products: store.listProducts() }));
-  app.get("/api/orders", async () => ({ orders: store.listOrders() }));
+  app.get("/api/products", async () => ({ products: await backend.listProducts() }));
+  app.get("/api/orders", async () => ({ orders: await backend.listOrders() }));
 
   app.get("/api/orders/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const order = store.getOrder(id);
+    const order = await backend.getOrder(id);
     if (!order) {
       return reply.status(404).send({
         error: {
@@ -85,8 +90,29 @@ export const buildApp = async (dependencies: AppDependencies = {}): Promise<Fast
   app.post("/api/checkouts", async (request, reply) => {
     const key = keySchema.parse(request.headers["idempotency-key"]);
     const input = checkoutSchema.parse(request.body);
-    const result = await checkout.checkout(key, input);
+    const result = await backend.checkout(key, input);
     return reply.status(result.replayed ? 200 : 201).send(result);
+  });
+
+  app.get("/api/webhooks", async () => ({
+    deliveries: await backend.listWebhookDeliveries(),
+  }));
+
+  app.post("/api/webhook-sink", async (_request, reply) => reply.status(204).send());
+
+  app.post("/api/webhooks/:id/replay", async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const replayed = await backend.replayWebhook(id);
+    if (!replayed) {
+      return reply.status(409).send({
+        error: {
+          code: "WEBHOOK_NOT_REPLAYABLE",
+          message: "Only dead-lettered webhook events can be replayed.",
+          requestId: request.id,
+        },
+      });
+    }
+    return reply.status(202).send({ replayed: true });
   });
 
   return app;

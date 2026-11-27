@@ -67,5 +67,12 @@ describe("checkout HTTP contract", () => {
     expect(detail.statusCode).toBe(200);
     expect(detail.json().order.status).toBe("payment_unknown");
   });
+
+  it("returns an empty delivery queue in ephemeral mode", async () => {
+    app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/api/webhooks" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ deliveries: [] });
+  });
 });
 
