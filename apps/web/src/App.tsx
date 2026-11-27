@@ -1,0 +1,274 @@
+import { useEffect, useMemo, useState } from "react";
+
+type Scenario = "success" | "decline" | "timeout_after_capture";
+type Status = "pending" | "paid" | "declined" | "payment_unknown";
+
+interface Product {
+  id: string;
+  name: string;
+  priceCents: number;
+  inventory: number;
+}
+
+interface AuditEvent {
+  id: string;
+  type: string;
+  message: string;
+  occurredAt: string;
+}
+
+interface Order {
+  id: string;
+  productName: string;
+  quantity: number;
+  totalCents: number;
+  customerEmail: string;
+  status: Status;
+  paymentId?: string;
+  createdAt: string;
+  events: AuditEvent[];
+}
+
+interface ApiError {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+  requestId?: string;
+}
+
+const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
+const time = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit" });
+
+const shortId = (id: string): string => id.slice(0, 12);
+const newKey = (): string => "checkout-" + crypto.randomUUID();
+
+export function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [productId, setProductId] = useState("starter-mug");
+  const [email, setEmail] = useState("merchant@example.com");
+  const [scenario, setScenario] = useState<Scenario>("success");
+  const [key, setKey] = useState(newKey);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const [error, setError] = useState<ApiError>();
+
+  const selected = useMemo(
+    () => orders.find((order) => order.id === selectedId) ?? orders[0],
+    [orders, selectedId],
+  );
+
+  const refresh = async () => {
+    const [productResponse, orderResponse] = await Promise.all([
+      fetch(API + "/api/products"),
+      fetch(API + "/api/orders"),
+    ]);
+    if (!productResponse.ok || !orderResponse.ok) {
+      throw new Error("The operations API is unavailable.");
+    }
+    const productData = (await productResponse.json()) as { products: Product[] };
+    const orderData = (await orderResponse.json()) as { orders: Order[] };
+    setProducts(productData.products);
+    setOrders(orderData.orders);
+  };
+
+  useEffect(() => {
+    refresh().catch((reason: unknown) => {
+      setError({ code: "API_UNAVAILABLE", message: String(reason) });
+    });
+  }, []);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const response = await fetch(API + "/api/checkouts", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": key,
+        },
+        body: JSON.stringify({
+          productId,
+          quantity: 1,
+          customerEmail: email,
+          paymentScenario: scenario,
+        }),
+      });
+      const data = (await response.json()) as
+        | { order: Order; replayed: boolean }
+        | { error: ApiError };
+
+      if ("error" in data) {
+        setError(data.error);
+        const orderId = data.error.details?.orderId;
+        if (typeof orderId === "string") setSelectedId(orderId);
+      } else {
+        setSelectedId(data.order.id);
+        setNotice(data.replayed ? "Original result recovered. No duplicate order created." : "Order created.");
+      }
+      await refresh();
+    } catch (reason) {
+      setError({ code: "NETWORK_ERROR", message: String(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const beginNewAttempt = () => {
+    setKey(newKey());
+    setError(undefined);
+    setNotice("New idempotency key generated.");
+  };
+
+  return (
+    <main>
+      <header className="masthead">
+        <div>
+          <a className="wordmark" href="/">REPLAY/CART</a>
+          <span className="environment">SIMULATION ENVIRONMENT</span>
+        </div>
+        <div className="system-state"><i /> API CONNECTED</div>
+      </header>
+
+      <section className="intro">
+        <p className="eyebrow">MERCHANT OPERATIONS / CHECKOUT RELIABILITY</p>
+        <h1>Failures should be<br />recoverable, not mysterious.</h1>
+        <p className="lede">
+          Reproduce payment ambiguity, retry safely, and inspect every state
+          transition without moving real money.
+        </p>
+      </section>
+
+      <section className="workspace">
+        <aside className="simulator">
+          <div className="section-heading">
+            <span>01</span>
+            <div><h2>Checkout simulator</h2><p>Submit or replay one operation.</p></div>
+          </div>
+
+          <label>
+            PRODUCT
+            <select value={productId} onChange={(event) => setProductId(event.target.value)}>
+              {products.map((product) => (
+                <option value={product.id} key={product.id}>
+                  {product.name} — {product.inventory} available
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            CUSTOMER EMAIL
+            <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" />
+          </label>
+
+          <fieldset>
+            <legend>PAYMENT BEHAVIOUR</legend>
+            {([
+              ["success", "Capture succeeds"],
+              ["decline", "Payment declined"],
+              ["timeout_after_capture", "Timeout after capture"],
+            ] as const).map(([value, label]) => (
+              <label className="radio" key={value}>
+                <input
+                  type="radio"
+                  checked={scenario === value}
+                  onChange={() => setScenario(value)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="key-block">
+            <span>IDEMPOTENCY KEY</span>
+            <code title={key}>{shortId(key)}…</code>
+            <button type="button" onClick={beginNewAttempt}>NEW KEY</button>
+          </div>
+
+          <button className="submit" type="button" onClick={submit} disabled={busy}>
+            {busy ? "PROCESSING" : error?.code === "PAYMENT_OUTCOME_UNKNOWN" ? "RETRY SAME REQUEST" : "SUBMIT CHECKOUT"}
+          </button>
+
+          {notice && <div className="notice success">{notice}</div>}
+          {error && (
+            <div className="notice failure">
+              <strong>{error.code.replaceAll("_", " ")}</strong>
+              <span>{error.message}</span>
+              {error.requestId && <small>Request {shortId(error.requestId)}</small>}
+            </div>
+          )}
+        </aside>
+
+        <section className="ledger">
+          <div className="section-heading">
+            <span>02</span>
+            <div><h2>Order ledger</h2><p>{orders.length} recorded operations</p></div>
+            <button className="refresh" type="button" onClick={() => refresh()}>REFRESH</button>
+          </div>
+
+          <div className="order-layout">
+            <div className="order-list">
+              {orders.length === 0 && <p className="empty">No orders yet. Run a checkout scenario.</p>}
+              {orders.map((order) => (
+                <button
+                  type="button"
+                  className={selected?.id === order.id ? "order selected" : "order"}
+                  key={order.id}
+                  onClick={() => setSelectedId(order.id)}
+                >
+                  <span className={"status " + order.status}>{order.status.replace("_", " ")}</span>
+                  <strong>{order.productName}</strong>
+                  <small>{shortId(order.id)} · {time.format(new Date(order.createdAt))}</small>
+                  <b>{money.format(order.totalCents / 100)}</b>
+                </button>
+              ))}
+            </div>
+
+            <article className="order-detail">
+              {!selected ? (
+                <div className="empty-detail">Select an order to inspect its processing history.</div>
+              ) : (
+                <>
+                  <div className="detail-head">
+                    <div>
+                      <p>ORDER / {shortId(selected.id)}</p>
+                      <h3>{selected.productName}</h3>
+                    </div>
+                    <span className={"status " + selected.status}>
+                      {selected.status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <dl>
+                    <div><dt>Customer</dt><dd>{selected.customerEmail}</dd></div>
+                    <div><dt>Quantity</dt><dd>{selected.quantity}</dd></div>
+                    <div><dt>Total</dt><dd>{money.format(selected.totalCents / 100)}</dd></div>
+                    <div><dt>Payment</dt><dd>{selected.paymentId ? shortId(selected.paymentId) : "Not confirmed"}</dd></div>
+                  </dl>
+                  <h4>PROCESSING HISTORY</h4>
+                  <ol className="timeline">
+                    {selected.events.map((item) => (
+                      <li key={item.id}>
+                        <i />
+                        <div>
+                          <strong>{item.type}</strong>
+                          <p>{item.message}</p>
+                          <time>{time.format(new Date(item.occurredAt))}</time>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </article>
+          </div>
+        </section>
+      </section>
+    </main>
+  );
+}
+
