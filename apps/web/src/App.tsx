@@ -36,6 +36,18 @@ interface ApiError {
   requestId?: string;
 }
 
+interface WebhookDelivery {
+  id: string;
+  eventType: string;
+  aggregateId: string;
+  status: "pending" | "processing" | "delivered" | "dead";
+  attempts: number;
+  nextAttemptAt: string;
+  lastError?: string;
+  deliveredAt?: string;
+  createdAt: string;
+}
+
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
 const time = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit" });
@@ -46,6 +58,7 @@ const newKey = (): string => "checkout-" + crypto.randomUUID();
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [productId, setProductId] = useState("starter-mug");
   const [email, setEmail] = useState("merchant@example.com");
@@ -61,17 +74,22 @@ export function App() {
   );
 
   const refresh = async () => {
-    const [productResponse, orderResponse] = await Promise.all([
+    const [productResponse, orderResponse, webhookResponse] = await Promise.all([
       fetch(API + "/api/products"),
       fetch(API + "/api/orders"),
+      fetch(API + "/api/webhooks"),
     ]);
-    if (!productResponse.ok || !orderResponse.ok) {
+    if (!productResponse.ok || !orderResponse.ok || !webhookResponse.ok) {
       throw new Error("The operations API is unavailable.");
     }
     const productData = (await productResponse.json()) as { products: Product[] };
     const orderData = (await orderResponse.json()) as { orders: Order[] };
+    const webhookData = (await webhookResponse.json()) as {
+      deliveries: WebhookDelivery[];
+    };
     setProducts(productData.products);
     setOrders(orderData.orders);
+    setDeliveries(webhookData.deliveries);
   };
 
   useEffect(() => {
@@ -122,6 +140,18 @@ export function App() {
     setKey(newKey());
     setError(undefined);
     setNotice("New idempotency key generated.");
+  };
+
+  const replayWebhook = async (id: string) => {
+    setError(undefined);
+    const response = await fetch(API + "/api/webhooks/" + id + "/replay", {
+      method: "POST",
+    });
+    if (!response.ok) {
+      const data = (await response.json()) as { error: ApiError };
+      setError(data.error);
+    }
+    await refresh();
   };
 
   return (
@@ -267,6 +297,40 @@ export function App() {
             </article>
           </div>
         </section>
+      </section>
+
+      <section className="delivery-console">
+        <div className="section-heading">
+          <span>03</span>
+          <div>
+            <h2>Webhook delivery</h2>
+            <p>Transactional outbox, exponential backoff, and dead-letter replay.</p>
+          </div>
+        </div>
+        <div className="delivery-table" role="table" aria-label="Webhook deliveries">
+          <div className="delivery-row delivery-header" role="row">
+            <span>EVENT</span><span>ORDER</span><span>STATE</span><span>ATTEMPTS</span><span>ACTION</span>
+          </div>
+          {deliveries.length === 0 && (
+            <p className="empty">Durable mode records webhook events here. Start with DATABASE_URL to enable it.</p>
+          )}
+          {deliveries.map((delivery) => (
+            <div className="delivery-row" role="row" key={delivery.id}>
+              <code>{delivery.eventType}</code>
+              <span>{shortId(delivery.aggregateId)}</span>
+              <span className={"status " + delivery.status}>{delivery.status}</span>
+              <span>{delivery.attempts}</span>
+              {delivery.status === "dead" ? (
+                <button type="button" onClick={() => void replayWebhook(delivery.id)}>REPLAY</button>
+              ) : (
+                <small>
+                  {delivery.lastError ??
+                    (delivery.status === "delivered" ? "Delivered" : "Awaiting worker")}
+                </small>
+              )}
+            </div>
+          ))}
+        </div>
       </section>
     </main>
   );
